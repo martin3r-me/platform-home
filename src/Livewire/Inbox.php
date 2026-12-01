@@ -299,6 +299,16 @@ class Inbox extends Component
         $this->handoff('ticket', 'Ticket angelegt.');
     }
 
+    /**
+     * → Meeting: aus einem Termin (Outlook-Kalender, Kanal „meeting") ein echtes,
+     * host-loses Meeting im gathering-Modul machen. Gleiche Handoff-Naht, Ziel
+     * „meeting" — home kennt gathering nicht. Den Host hängt man später im Kontext dran.
+     */
+    public function toMeeting(): void
+    {
+        $this->handoff('meeting', 'Meeting angelegt — Host hängst du im Kontext dran.');
+    }
+
     /** Gemeinsamer Handoff-Aufruf für → Aufgabe / → Ticket (nur in der Detail-View). */
     protected function handoff(string $target, string $okMessage): void
     {

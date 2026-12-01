@@ -75,6 +75,12 @@
                             class="inline-flex items-center gap-1.5 rounded-md border border-[color:var(--nx-line)] px-3 py-1.5 text-sm text-[color:var(--nx-text)] hover:bg-[color:var(--nx-hover)]">
                         @svg('heroicon-o-lifebuoy', 'h-4 w-4 text-[color:var(--nx-muted)]') Zum Ticket
                     </button>
+                    @if(($item['channel'] ?? '') === 'meeting')
+                        <button type="button" wire:click="toMeeting" wire:loading.attr="disabled"
+                                class="inline-flex items-center gap-1.5 rounded-md border border-[color:var(--nx-line)] px-3 py-1.5 text-sm text-[color:var(--nx-text)] hover:bg-[color:var(--nx-hover)]">
+                            @svg('heroicon-o-user-group', 'h-4 w-4 text-[color:var(--nx-muted)]') Zum Meeting
+                        </button>
+                    @endif
                     <button type="button" disabled
                             class="inline-flex cursor-not-allowed items-center gap-1.5 rounded-md border border-[color:var(--nx-line)] px-3 py-1.5 text-sm text-[color:var(--nx-faint)]">
                         @svg('heroicon-o-calendar-days', 'h-4 w-4') An Agenda
