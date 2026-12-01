@@ -44,6 +44,7 @@ class HomeServiceProvider extends ServiceProvider
         ) {
             PlatformCore::registerModule([
                 'key'        => 'home',
+                'maturity'   => 'sandbox',
                 'title'      => 'Home',
                 'group'      => 'home',
                 'routing'    => config('home.routing'),
