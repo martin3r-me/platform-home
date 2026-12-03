@@ -30,6 +30,10 @@
             @svg('heroicon-o-clipboard-document-check', 'w-4 h-4 shrink-0')
             <span class="text-sm">Meine Aufgaben</span>
         </x-ui-sidebar-item>
+        <x-ui-sidebar-item :href="route('home.signale')" :active="request()->routeIs('home.signale')">
+            @svg('heroicon-o-signal', 'w-4 h-4 shrink-0')
+            <span class="text-sm">Meine Signale</span>
+        </x-ui-sidebar-item>
         <x-ui-sidebar-item :href="route('home.ziele')" :active="request()->routeIs('home.ziele')">
             @svg('heroicon-o-flag', 'w-4 h-4 shrink-0')
             <span class="text-sm">Meine Ziele</span>
