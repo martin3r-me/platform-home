@@ -44,7 +44,7 @@
                         <x-nx-card flush>
                             <ul class="divide-y divide-[color:var(--nx-line)]">
                                 @foreach($cameUpItems as $s)
-                                    @include('home::partials.signal-row', ['s' => $s])
+                                    @include('home::partials.signal-row', ['s' => $s, 'canAct' => $canAct])
                                 @endforeach
                             </ul>
                         </x-nx-card>
@@ -56,7 +56,7 @@
                         <x-nx-card flush>
                             <ul class="divide-y divide-[color:var(--nx-line)]">
                                 @foreach($withMeItems as $s)
-                                    @include('home::partials.signal-row', ['s' => $s])
+                                    @include('home::partials.signal-row', ['s' => $s, 'canAct' => $canAct])
                                 @endforeach
                             </ul>
                         </x-nx-card>

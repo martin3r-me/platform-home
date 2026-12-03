@@ -52,6 +52,55 @@ class Aufgaben extends Component
         $this->frogs   = (int) ($data['frogs'] ?? 0);
     }
 
+    /**
+     * Aufgabe act-in-place erledigen (planner PersonTaskActions). Danach neu laden,
+     * damit sie aus der Liste fällt. Fehlt die Naht, passiert nichts (guarded).
+     */
+    public function complete(int $id): void
+    {
+        $this->runAction(fn ($svc, $userId) => $svc->complete($userId, $id));
+    }
+
+    /**
+     * Aufgabe verschieben: 'tomorrow' | 'next-week' | 'clear' (Fälligkeit leeren).
+     */
+    public function snooze(int $id, string $preset): void
+    {
+        $date = match ($preset) {
+            'tomorrow'  => now()->addDay()->toDateString(),
+            'next-week' => now()->addWeek()->startOfWeek()->toDateString(),
+            'clear'     => null,
+            default     => null,
+        };
+
+        $this->runAction(fn ($svc, $userId) => $svc->reschedule($userId, $id, $date));
+    }
+
+    /**
+     * Gemeinsame guarded Ausführung einer Aktion über die planner-Naht
+     * PersonTaskActions (class_exists + try/catch), danach load().
+     */
+    private function runAction(callable $call): void
+    {
+        $userId = Auth::id();
+        if (!$userId) {
+            return;
+        }
+
+        $svcClass = \Platform\Planner\Services\PersonTaskActions::class;
+        if (!class_exists($svcClass)) {
+            return;
+        }
+
+        try {
+            $call(resolve($svcClass), $userId);
+        } catch (\Throwable $e) {
+            // Aktion fehlgeschlagen — Liste bleibt, kein Bruch.
+        }
+
+        $this->load();
+    }
+
     public function render()
     {
         return view('home::livewire.aufgaben')->layout('platform::layouts.app');

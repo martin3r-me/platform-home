@@ -30,6 +30,14 @@ class Zeiten extends Component
     public int $missingCount = 0;
     public string $missingLabel = '';
 
+    /** Buchungsziele: meine offenen Aufgaben [ ['id','context_type','title'] ]. */
+    public array $bookTargets = [];
+
+    /** Schnell-Buchen-Formular. */
+    public ?int $bookTaskId = null;
+    public int $bookMinutes = 30;
+    public string $bookNote = '';
+
     public function mount(): void
     {
         $this->load();
@@ -72,6 +80,7 @@ class Zeiten extends Component
                 'minutes' => $dayMinutes,
                 'hours'   => $this->fmtHours($dayMinutes),
                 'entries' => array_map(fn ($e) => [
+                    'id'        => (int) $e['id'],
                     'note'      => $e['note'],
                     'context'   => $e['context'],
                     'hours'     => $this->fmtHours((int) $e['minutes']),
@@ -87,6 +96,97 @@ class Zeiten extends Component
         $this->billed = $this->fmtHours((int) $data['billed_minutes']);
         $this->open = $this->fmtHours((int) $data['open_minutes']);
         $this->amount = number_format(((int) $data['amount_cents']) / 100, 2, ',', '.') . ' €';
+
+        $this->loadBookTargets($userId);
+    }
+
+    /**
+     * Meine offenen Aufgaben als Buchungsziele (planner PersonTaskSummary, guarded).
+     * Zeit wird immer AUF einen Kontext gebucht — hier auf eine Aufgabe.
+     */
+    protected function loadBookTargets(int $userId): void
+    {
+        $this->bookTargets = [];
+        $svcClass = \Platform\Planner\Services\PersonTaskSummary::class;
+        if (!class_exists($svcClass)) {
+            return;
+        }
+        try {
+            $data = resolve($svcClass)->openForUser($userId);
+        } catch (\Throwable $e) {
+            return;
+        }
+        foreach (($data['items'] ?? []) as $t) {
+            if (empty($t['context_type'])) {
+                continue;
+            }
+            $this->bookTargets[] = [
+                'id'           => (int) $t['id'],
+                'context_type' => (string) $t['context_type'],
+                'title'        => (string) ($t['title'] ?? 'Aufgabe'),
+            ];
+        }
+    }
+
+    /**
+     * Zeit auf die gewählte Aufgabe buchen (organization PersonTimeActions, guarded).
+     */
+    public function bookTime(): void
+    {
+        $userId = Auth::id();
+        $teamId = Auth::user()?->currentTeam?->id;
+        if (!$userId || !$teamId || !$this->bookTaskId || $this->bookMinutes < 1) {
+            return;
+        }
+
+        $target = collect($this->bookTargets)->firstWhere('id', $this->bookTaskId);
+        if (!$target) {
+            return;
+        }
+
+        $svcClass = \Platform\Organization\Services\PersonTimeActions::class;
+        if (!class_exists($svcClass)) {
+            return;
+        }
+
+        try {
+            resolve($svcClass)->book(
+                $userId,
+                (int) $teamId,
+                (int) $this->bookMinutes,
+                now()->toDateString(),
+                $this->bookNote !== '' ? $this->bookNote : null,
+                $target['context_type'],
+                (int) $target['id'],
+            );
+        } catch (\Throwable $e) {
+            return;
+        }
+
+        $this->reset(['bookTaskId', 'bookNote']);
+        $this->bookMinutes = 30;
+        $this->load();
+    }
+
+    /**
+     * Eigenen Zeiteintrag löschen (organization PersonTimeActions, guarded).
+     */
+    public function deleteEntry(int $id): void
+    {
+        $userId = Auth::id();
+        if (!$userId) {
+            return;
+        }
+        $svcClass = \Platform\Organization\Services\PersonTimeActions::class;
+        if (!class_exists($svcClass)) {
+            return;
+        }
+        try {
+            resolve($svcClass)->deleteEntry($userId, $id);
+        } catch (\Throwable $e) {
+            return;
+        }
+        $this->load();
     }
 
     /**

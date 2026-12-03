@@ -22,6 +22,9 @@ class Signale extends Component
     public int $cameUp = 0;
     public int $critical = 0;
 
+    /** Act-in-place verfügbar? Nur wenn die signals-Schreibnaht existiert. */
+    public bool $canAct = false;
+
     public function mount(): void
     {
         $this->load();
@@ -51,6 +54,31 @@ class Signale extends Component
         $this->total    = (int) ($data['total'] ?? 0);
         $this->cameUp   = (int) ($data['came_up'] ?? 0);
         $this->critical = (int) ($data['critical'] ?? 0);
+
+        $this->canAct = class_exists(\Platform\Signals\Services\PersonSignalActions::class);
+    }
+
+    /**
+     * Signal quittieren (open → acknowledged) über die signals-Naht
+     * PersonSignalActions, guarded. Fehlt die Naht, passiert nichts — der Button
+     * erscheint dann gar nicht erst (canAct=false). Danach neu laden.
+     */
+    public function acknowledge(int $id): void
+    {
+        $userId = Auth::id();
+        if (!$userId) {
+            return;
+        }
+        $svcClass = \Platform\Signals\Services\PersonSignalActions::class;
+        if (!class_exists($svcClass)) {
+            return;
+        }
+        try {
+            resolve($svcClass)->acknowledge($userId, $id);
+        } catch (\Throwable $e) {
+            return;
+        }
+        $this->load();
     }
 
     public function render()
