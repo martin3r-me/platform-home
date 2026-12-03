@@ -100,6 +100,13 @@
                     @endforeach
                 </div>
             </div>
+
+            <button type="button" wire:click="ignore({{ $it['inbox_id'] }})" wire:loading.attr="disabled"
+                    title="Ignorieren – dauerhaft aus dem Eingang"
+                    class="inline-flex h-7 items-center gap-1 rounded-md border border-[color:var(--nx-line)] px-2 text-[11px] font-medium text-[color:var(--nx-muted)] transition-colors hover:border-[color:var(--nx-danger)] hover:bg-[color:var(--nx-active)] hover:text-[color:var(--nx-danger)]">
+                @svg('heroicon-o-no-symbol', 'h-3.5 w-3.5 shrink-0')
+                <span class="whitespace-nowrap">Ignorieren</span>
+            </button>
         </div>
     @endif
 </article>

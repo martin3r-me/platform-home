@@ -153,6 +153,11 @@
                             @endforeach
                         </div>
                     </div>
+
+                    <button type="button" wire:click="bulkIgnore" wire:loading.attr="disabled"
+                            class="inline-flex items-center gap-1.5 rounded-md border border-[color:var(--nx-line)] bg-[color:var(--nx-surface)] px-2.5 py-1 text-xs font-medium text-[color:var(--nx-muted)] transition-colors hover:border-[color:var(--nx-danger)] hover:text-[color:var(--nx-danger)]">
+                        @svg('heroicon-o-no-symbol', 'h-3.5 w-3.5') Ignorieren
+                    </button>
                 </div>
             </div>
         @endif
