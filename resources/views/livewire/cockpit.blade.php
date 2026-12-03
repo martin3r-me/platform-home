@@ -56,6 +56,63 @@
                 </div>
             </div>
 
+            {{-- „Jetzt dran": die geführte Worklist. Nicht zählen — führen: das
+                 Dringende zuerst, direkt abarbeitbar (act-in-place), kein Rausspringen. --}}
+            @if(!empty($nowList))
+                <section class="mb-6 overflow-hidden rounded-[14px] border border-[color:var(--nx-line)] bg-[color:var(--nx-surface)] shadow-sm">
+                    <header class="flex items-center gap-2 border-b border-[color:var(--nx-line)] px-4 py-3">
+                        @svg('heroicon-o-bolt', 'h-4 w-4 text-[color:var(--nx-accent)]')
+                        <h2 class="text-sm font-semibold text-[color:var(--nx-text)]">Jetzt dran</h2>
+                        <span class="rounded-full bg-[color:var(--nx-accent-soft)] px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-[color:var(--nx-muted)]">{{ count($nowList) }}</span>
+                    </header>
+                    <ul class="divide-y divide-[color:var(--nx-line)]">
+                        @foreach($nowList as $n)
+                            <li class="flex items-center gap-3 px-4 py-2.5">
+                                <span class="h-2 w-2 shrink-0 rounded-full" style="background: var(--nx-{{ $n['tone'] }});"></span>
+                                <div class="min-w-0 flex-1">
+                                    <div class="truncate text-sm text-[color:var(--nx-text)]">{{ $n['title'] }}</div>
+                                </div>
+                                <span class="shrink-0 text-[11px] font-medium text-[color:var(--nx-{{ $n['tone'] }})]">{{ $n['why'] }}</span>
+
+                                <div class="flex shrink-0 items-center gap-1.5">
+                                    @if($n['kind'] === 'task')
+                                        <button type="button" wire:click="completeTask({{ $n['id'] }})" wire:loading.attr="disabled"
+                                                title="Erledigt"
+                                                class="inline-flex h-7 items-center gap-1 rounded-md border border-[color:var(--nx-line)] px-2 text-[11px] font-medium text-[color:var(--nx-muted)] transition-colors hover:border-[color:var(--nx-success)] hover:bg-[color:var(--nx-active)] hover:text-[color:var(--nx-success)]">
+                                            @svg('heroicon-o-check', 'h-3.5 w-3.5 shrink-0')
+                                            <span class="whitespace-nowrap">Erledigt</span>
+                                        </button>
+                                        <div x-data="{ open: false }" class="relative">
+                                            <button type="button" @click="open = !open" title="Verschieben"
+                                                    class="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[color:var(--nx-line)] text-[color:var(--nx-muted)] transition-colors hover:border-[color:var(--nx-accent)] hover:text-[color:var(--nx-text)]">
+                                                @svg('heroicon-o-calendar', 'h-3.5 w-3.5 shrink-0')
+                                            </button>
+                                            <div x-show="open" x-cloak @click.outside="open = false" x-transition.opacity.duration.100ms
+                                                 class="absolute right-0 z-20 mt-1 w-40 overflow-hidden rounded-[10px] border border-[color:var(--nx-line)] bg-[color:var(--nx-surface)] py-1 shadow-sm">
+                                                @foreach(['Morgen' => 'tomorrow', 'Nächste Woche' => 'next-week', 'Kein Datum' => 'clear'] as $label => $preset)
+                                                    <button type="button" wire:click="rescheduleTask({{ $n['id'] }}, '{{ $preset }}')" @click="open = false"
+                                                            class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-[color:var(--nx-text)] hover:bg-[color:var(--nx-hover)]">
+                                                        @svg('heroicon-o-calendar', 'h-3.5 w-3.5 shrink-0 text-[color:var(--nx-faint)]')
+                                                        {{ $label }}
+                                                    </button>
+                                                @endforeach
+                                            </div>
+                                        </div>
+                                    @elseif($n['kind'] === 'signal')
+                                        <button type="button" wire:click="acknowledgeSignal({{ $n['id'] }})" wire:loading.attr="disabled"
+                                                title="Quittieren"
+                                                class="inline-flex h-7 items-center gap-1 rounded-md border border-[color:var(--nx-line)] px-2 text-[11px] font-medium text-[color:var(--nx-muted)] transition-colors hover:border-[color:var(--nx-success)] hover:bg-[color:var(--nx-active)] hover:text-[color:var(--nx-success)]">
+                                            @svg('heroicon-o-check', 'h-3.5 w-3.5 shrink-0')
+                                            <span class="whitespace-nowrap">Quittieren</span>
+                                        </button>
+                                    @endif
+                                </div>
+                            </li>
+                        @endforeach
+                    </ul>
+                </section>
+            @endif
+
             {{-- Masonry-Raster: volle Breite, 1/2/3/4 Spalten je nach Display. Echtes
                  Packen („Kacheln rutschen ineinander") via Grid-Row-Span-Technik im
                  Skript unten; ohne JS fällt es auf das normale Raster zurück. --}}

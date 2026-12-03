@@ -94,6 +94,7 @@ class HomeServiceProvider extends ServiceProvider
             $registry = resolve(\Platform\Core\Tools\ToolRegistry::class);
             foreach ([
                 \Platform\Home\Tools\HomeOverviewTool::class,
+                \Platform\Home\Tools\HomeDayTool::class,
                 \Platform\Home\Tools\ListAgendasTool::class,
                 \Platform\Home\Tools\CreateAgendaTool::class,
                 \Platform\Home\Tools\DeleteAgendaTool::class,

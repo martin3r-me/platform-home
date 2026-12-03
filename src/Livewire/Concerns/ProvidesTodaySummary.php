@@ -47,12 +47,22 @@ trait ProvidesTodaySummary
     public int $todayEventCount = 0;
     public array $todayEvents = [];
 
+    // --- Jetzt dran (geführte Worklist, modulübergreifend) ---
+    /** [['kind','id','title','why','tone'], …] — das Dringende zuerst. */
+    public array $nowList = [];
+
     // --- Offene Aufgaben (planner) ---
     public bool $tasksAvailable = true;
     public int $taskTotal = 0;
     public int $taskOverdue = 0;
     public int $taskFrogs = 0;
     public array $taskItems = [];
+
+    // --- Offene Signale (signals) ---
+    public bool $signalsAvailable = true;
+    public array $signalItems = [];
+    public int $signalCameUp = 0;
+    public int $signalCritical = 0;
 
     // --- Zeiterfassung (organization) ---
     public bool $timeAvailable = true;
@@ -114,10 +124,13 @@ trait ProvidesTodaySummary
         $this->loadTodos();
 
         if ($user->currentTeam?->id) {
+            $this->loadSignals($user->id);
             $this->loadGoals($user->id);
             $this->loadCourses($user->id, $user->currentTeam->id);
             $this->loadVitalSigns($user->id, $user->currentTeam->id);
         }
+
+        $this->buildNowList();
     }
 
     /** Streak + heutiger Check-in. Refresh-Hook nach dem globalen Check-in-Modal. */
@@ -190,6 +203,129 @@ trait ProvidesTodaySummary
         $this->taskOverdue = (int) ($data['overdue'] ?? 0);
         $this->taskFrogs = (int) ($data['frogs'] ?? 0);
         $this->taskItems = array_slice($data['items'] ?? [], 0, 5);
+    }
+
+    /** Offene Signale (signals) — für die „Jetzt dran"-Worklist. */
+    protected function loadSignals(int $userId): void
+    {
+        $svcClass = \Platform\Signals\Services\PersonSignalSummary::class;
+        if (!class_exists($svcClass)) {
+            $this->signalsAvailable = false;
+            return;
+        }
+
+        try {
+            $data = resolve($svcClass)->openForUser($userId);
+        } catch (\Throwable $e) {
+            $this->signalsAvailable = false;
+            return;
+        }
+
+        $this->signalItems = $data['items'] ?? [];
+        $this->signalCameUp = (int) ($data['came_up'] ?? 0);
+        $this->signalCritical = (int) ($data['critical'] ?? 0);
+    }
+
+    /**
+     * Baut die geführte Worklist „Jetzt dran" aus den schon geladenen Kontrakten:
+     * überfällige Aufgaben (1) → hochgekommene/kritische Signale (2) → Frogs (3).
+     * Rein lesend; nutzt keine Models der Fremdmodule.
+     */
+    protected function buildNowList(): void
+    {
+        $now = [];
+
+        foreach ($this->taskItems as $t) {
+            $overdue = (bool) ($t['is_overdue'] ?? false);
+            $frog = (bool) ($t['is_frog'] ?? false);
+            if (!$overdue && !$frog) {
+                continue;
+            }
+            $now[] = [
+                'kind'     => 'task',
+                'id'       => (int) $t['id'],
+                'title'    => (string) ($t['title'] ?? 'Aufgabe'),
+                'why'      => $overdue ? 'überfällig' : 'Frog',
+                'tone'     => $overdue ? 'danger' : 'accent',
+                'priority' => $overdue ? 1 : 3,
+            ];
+        }
+
+        foreach ($this->signalItems as $s) {
+            $cameUp = (bool) ($s['came_up'] ?? false);
+            $critical = in_array($s['severity'] ?? null, ['critical', 'algedonic'], true);
+            if (!$cameUp && !$critical) {
+                continue;
+            }
+            $now[] = [
+                'kind'     => 'signal',
+                'id'       => (int) $s['id'],
+                'title'    => \Illuminate\Support\Str::limit((string) ($s['message'] ?? 'Signal'), 90),
+                'why'      => $cameUp ? 'hochgekommen' : 'kritisch',
+                'tone'     => 'warning',
+                'priority' => 2,
+            ];
+        }
+
+        usort($now, fn ($a, $b) => $a['priority'] <=> $b['priority']);
+        $this->nowList = array_slice($now, 0, 6);
+    }
+
+    /** Aufgabe aus der Worklist erledigen (planner PersonTaskActions, guarded). */
+    public function completeTask(int $id): void
+    {
+        $this->runTaskAction(fn ($svc, $userId) => $svc->complete($userId, $id));
+    }
+
+    /** Aufgabe aus der Worklist verschieben: 'tomorrow'|'next-week'|'clear'. */
+    public function rescheduleTask(int $id, string $preset): void
+    {
+        $date = match ($preset) {
+            'tomorrow'  => now()->addDay()->toDateString(),
+            'next-week' => now()->addWeek()->startOfWeek()->toDateString(),
+            default     => null,
+        };
+        $this->runTaskAction(fn ($svc, $userId) => $svc->reschedule($userId, $id, $date));
+    }
+
+    /** Signal aus der Worklist quittieren (signals PersonSignalActions, guarded). */
+    public function acknowledgeSignal(int $id): void
+    {
+        $userId = Auth::id();
+        if (!$userId) {
+            return;
+        }
+        $svcClass = \Platform\Signals\Services\PersonSignalActions::class;
+        if (!class_exists($svcClass)) {
+            return;
+        }
+        try {
+            resolve($svcClass)->acknowledge($userId, $id);
+        } catch (\Throwable $e) {
+            return;
+        }
+        $this->loadSignals($userId);
+        $this->buildNowList();
+    }
+
+    /** Guarded planner-Aktion + Worklist neu aufbauen. */
+    protected function runTaskAction(callable $call): void
+    {
+        $userId = Auth::id();
+        if (!$userId) {
+            return;
+        }
+        $svcClass = \Platform\Planner\Services\PersonTaskActions::class;
+        if (!class_exists($svcClass)) {
+            return;
+        }
+        try {
+            $call(resolve($svcClass), $userId);
+        } catch (\Throwable $e) {
+            return;
+        }
+        $this->loadTasks($userId);
+        $this->buildNowList();
     }
 
     /** Termine heute (user-connectors) — Zähler + kurze Liste. */
