@@ -60,6 +60,7 @@ trait ProvidesTodaySummary
 
     // --- Offene Signale (signals) ---
     public bool $signalsAvailable = true;
+    public bool $signalCanAct = false;
     public array $signalItems = [];
     public int $signalCameUp = 0;
     public int $signalCritical = 0;
@@ -224,6 +225,7 @@ trait ProvidesTodaySummary
         $this->signalItems = $data['items'] ?? [];
         $this->signalCameUp = (int) ($data['came_up'] ?? 0);
         $this->signalCritical = (int) ($data['critical'] ?? 0);
+        $this->signalCanAct = class_exists(\Platform\Signals\Services\PersonSignalActions::class);
     }
 
     /**
@@ -345,8 +347,18 @@ trait ProvidesTodaySummary
         }
 
         $this->todayEventCount = (int) ($data['today_count'] ?? 0);
-        $firstDay = ($data['days'] ?? [])[0] ?? null;
-        $this->todayEvents = is_array($firstDay) ? array_slice($firstDay['entries'] ?? [], 0, 5) : [];
+
+        // Den Tag mit `is_today` greifen — NICHT days[0]: der Service liefert mit
+        // daysBack=1 auch den gestrigen Tag, und days[0] wäre dann der gestrige
+        // Termin („Termin immer von gestern"). Kein Heute-Tag → leer.
+        $today = null;
+        foreach ($data['days'] ?? [] as $day) {
+            if (is_array($day) && ($day['is_today'] ?? false)) {
+                $today = $day;
+                break;
+            }
+        }
+        $this->todayEvents = is_array($today) ? array_slice($today['entries'] ?? [], 0, 5) : [];
     }
 
     /**
