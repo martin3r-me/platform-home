@@ -849,6 +849,9 @@ class Inbox extends Component
         if ($this->calendarAvailable) {
             $widgets[] = 'calendar';
         }
+        if ($this->eventsAvailable && !empty($this->eventItems)) {
+            $widgets[] = 'events';
+        }
         $widgets[] = 'todos'; // Core — immer verfügbar
         if ($this->signalsAvailable && !empty($this->signalItems)) {
             $widgets[] = 'signale';

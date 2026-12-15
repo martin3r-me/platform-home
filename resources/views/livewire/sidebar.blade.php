@@ -30,6 +30,12 @@
             @svg('heroicon-o-clipboard-document-check', 'w-4 h-4 shrink-0')
             <span class="text-sm">Meine Aufgaben</span>
         </x-ui-sidebar-item>
+        @if(class_exists(\Platform\Events\Services\PersonEventSummary::class))
+            <x-ui-sidebar-item :href="route('home.veranstaltungen')" :active="request()->routeIs('home.veranstaltungen')">
+                @svg('heroicon-o-calendar-days', 'w-4 h-4 shrink-0')
+                <span class="text-sm">Meine Veranstaltungen</span>
+            </x-ui-sidebar-item>
+        @endif
         <x-ui-sidebar-item :href="route('home.signale')" :active="request()->routeIs('home.signale')">
             @svg('heroicon-o-signal', 'w-4 h-4 shrink-0')
             <span class="text-sm">Meine Signale</span>

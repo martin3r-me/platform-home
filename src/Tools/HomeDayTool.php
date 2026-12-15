@@ -27,8 +27,9 @@ class HomeDayTool implements ToolContract, ToolMetadataContract
     public function getDescription(): string
     {
         return 'Mein Tag als priorisierte, actionable Worklist: überfällige Aufgaben, '
-            . 'hochgekommene/kritische Signale, Frogs, Eingang-Rückstand und heutige Termine '
-            . '— das Dringende zuerst, je mit dem Tool-Verb zum Erledigen. Nur-Lesen.';
+            . 'hochgekommene/kritische Signale, Frogs, Eingang-Rückstand, heutige Termine und '
+            . 'anstehende Veranstaltungen (heute/laufend) — das Dringende zuerst, je mit dem '
+            . 'Tool-Verb zum Erledigen. Nur-Lesen.';
     }
 
     public function getSchema(): array
@@ -107,6 +108,7 @@ class HomeDayTool implements ToolContract, ToolMetadataContract
             'worklist' => $worklist,
             'inbox'    => $inbox,
             'calendar' => $this->calendarToday($userId),
+            'events'   => $this->events($userId),
             'checkin'  => $checkin,
             'message'  => $this->headline($worklist, $inbox, $checkin),
         ]);
@@ -169,6 +171,38 @@ class HomeDayTool implements ToolContract, ToolMetadataContract
         }
 
         return ['today_count' => (int) ($data['today_count'] ?? 0)];
+    }
+
+    /** Anstehende Veranstaltungen (events) — Zähler + laufende/heutige knapp. */
+    private function events(int $userId): ?array
+    {
+        $svcClass = \Platform\Events\Services\PersonEventSummary::class;
+        if (! class_exists($svcClass)) {
+            return null;
+        }
+        try {
+            $data = resolve($svcClass)->openForUser($userId);
+        } catch (\Throwable $e) {
+            return null;
+        }
+
+        $items = is_array($data['items'] ?? null) ? $data['items'] : [];
+        $now = array_values(array_filter(
+            $items,
+            fn ($e) => ($e['is_today'] ?? false) || ($e['is_running'] ?? false)
+        ));
+
+        return [
+            'total'         => (int) ($data['total'] ?? 0),
+            'today'         => (int) ($data['today'] ?? 0),
+            'next7'         => (int) ($data['next7'] ?? 0),
+            'running_today' => array_map(fn ($e) => [
+                'id'    => (int) ($e['id'] ?? 0),
+                'title' => (string) ($e['title'] ?? 'Veranstaltung'),
+                'when'  => $e['date_label'] ?? null,
+                'url'   => $e['url'] ?? null,
+            ], array_slice($now, 0, 5)),
+        ];
     }
 
     /** Check-in: Streak + ob heute schon erledigt (Core). */
@@ -235,7 +269,7 @@ class HomeDayTool implements ToolContract, ToolMetadataContract
     {
         return [
             'category'      => 'query',
-            'tags'          => ['home', 'day', 'worklist', 'priorität', 'aufgaben', 'signale', 'eingang'],
+            'tags'          => ['home', 'day', 'worklist', 'priorität', 'aufgaben', 'signale', 'eingang', 'veranstaltungen'],
             'read_only'     => true,
             'requires_auth' => true,
             'requires_team' => false,
@@ -249,6 +283,7 @@ class HomeDayTool implements ToolContract, ToolMetadataContract
                     'worklist' => ['type' => 'array'],
                     'inbox'    => ['type' => ['object', 'null']],
                     'calendar' => ['type' => ['object', 'null']],
+                    'events'   => ['type' => ['object', 'null']],
                     'checkin'  => ['type' => ['object', 'null']],
                 ],
             ],

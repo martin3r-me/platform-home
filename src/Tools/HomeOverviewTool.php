@@ -25,7 +25,8 @@ class HomeOverviewTool implements ToolContract, ToolMetadataContract
     public function getDescription(): string
     {
         return 'Gibt die persönliche Lage des aktuellen Users zurück: offener Eingang nach Kanal, '
-            . 'Aufgaben (gesamt/überfällig/Frogs), Ziele, Signale (bei mir/hochgekommen/kritisch), '
+            . 'Aufgaben (gesamt/überfällig/Frogs), anstehende Veranstaltungen (gesamt/heute/7 Tage), '
+            . 'Ziele, Signale (bei mir/hochgekommen/kritisch), '
             . 'erfasste Zeit der letzten 7 Tage und Check-in-Streak. Nur-Lesen, ein Aufruf.';
     }
 
@@ -52,6 +53,7 @@ class HomeOverviewTool implements ToolContract, ToolMetadataContract
             'team_id'  => $teamId,
             'inbox'    => $teamId ? $this->inbox($userId, (int) $teamId) : null,
             'tasks'    => $this->tasks($userId),
+            'events'   => $this->events($userId),
             'goals'    => $this->goals($userId),
             'signals'  => $this->signals($userId),
             'time_7d'  => $this->time($userId),
@@ -88,6 +90,20 @@ class HomeOverviewTool implements ToolContract, ToolMetadataContract
                 'total'   => (int) ($d['total'] ?? 0),
                 'overdue' => (int) ($d['overdue'] ?? 0),
                 'frogs'   => (int) ($d['frogs'] ?? 0),
+            ],
+        );
+    }
+
+    /** Anstehende Veranstaltungen (events). */
+    private function events(int $userId): ?array
+    {
+        return $this->summary(
+            \Platform\Events\Services\PersonEventSummary::class,
+            fn ($svc) => $svc->openForUser($userId),
+            fn ($d) => [
+                'total' => (int) ($d['total'] ?? 0),
+                'today' => (int) ($d['today'] ?? 0),
+                'next7' => (int) ($d['next7'] ?? 0),
             ],
         );
     }
@@ -163,7 +179,7 @@ class HomeOverviewTool implements ToolContract, ToolMetadataContract
     {
         return [
             'category'    => 'query',
-            'tags'        => ['home', 'overview', 'eingang', 'aufgaben', 'ziele', 'signale', 'zeit'],
+            'tags'        => ['home', 'overview', 'eingang', 'aufgaben', 'veranstaltungen', 'ziele', 'signale', 'zeit'],
             'read_only'   => true,
             'requires_auth' => true,
             'requires_team' => false,
@@ -178,6 +194,7 @@ class HomeOverviewTool implements ToolContract, ToolMetadataContract
                         'by_channel' => ['type' => 'object'],
                     ]],
                     'tasks'   => ['type' => ['object', 'null']],
+                    'events'  => ['type' => ['object', 'null']],
                     'goals'   => ['type' => ['object', 'null']],
                     'signals' => ['type' => ['object', 'null']],
                     'time_7d' => ['type' => ['object', 'null']],

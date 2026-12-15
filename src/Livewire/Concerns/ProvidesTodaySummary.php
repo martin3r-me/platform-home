@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Auth;
  *   organization PersonTimeSummary              → Zuletzt gestempelt (+ 7-Tage)
  *   organization PersonActivityRegistry         → Auf einen Blick (Vital Signs)
  *   planner PersonTaskSummary                   → Offene Aufgaben
+ *   events PersonEventSummary                   → Anstehende Veranstaltungen
  *   okr PersonObjectiveSummary                  → Meine Ziele
  *   academy AcademyAssignmentService            → Pflichtkurse
  *   user-connectors PersonCalendarService       → Termine heute
@@ -57,6 +58,13 @@ trait ProvidesTodaySummary
     public int $taskOverdue = 0;
     public int $taskFrogs = 0;
     public array $taskItems = [];
+
+    // --- Anstehende Veranstaltungen (events) ---
+    public bool $eventsAvailable = true;
+    public int $eventTotal = 0;
+    public int $eventToday = 0;
+    public int $eventNext7 = 0;
+    public array $eventItems = [];
 
     // --- Offene Signale (signals) ---
     public bool $signalsAvailable = true;
@@ -125,6 +133,7 @@ trait ProvidesTodaySummary
         $this->loadTodos();
 
         if ($user->currentTeam?->id) {
+            $this->loadEvents($user->id);
             $this->loadSignals($user->id);
             $this->loadGoals($user->id);
             $this->loadCourses($user->id, $user->currentTeam->id);
@@ -204,6 +213,28 @@ trait ProvidesTodaySummary
         $this->taskOverdue = (int) ($data['overdue'] ?? 0);
         $this->taskFrogs = (int) ($data['frogs'] ?? 0);
         $this->taskItems = array_slice($data['items'] ?? [], 0, 5);
+    }
+
+    /** Anstehende Veranstaltungen (events) — Zähler + Top-Liste (laufende/heutige zuerst). */
+    protected function loadEvents(int $userId): void
+    {
+        $svcClass = \Platform\Events\Services\PersonEventSummary::class;
+        if (!class_exists($svcClass)) {
+            $this->eventsAvailable = false;
+            return;
+        }
+
+        try {
+            $data = resolve($svcClass)->openForUser($userId);
+        } catch (\Throwable $e) {
+            $this->eventsAvailable = false;
+            return;
+        }
+
+        $this->eventTotal = (int) ($data['total'] ?? 0);
+        $this->eventToday = (int) ($data['today'] ?? 0);
+        $this->eventNext7 = (int) ($data['next7'] ?? 0);
+        $this->eventItems = array_slice($data['items'] ?? [], 0, 5);
     }
 
     /** Offene Signale (signals) — für die „Jetzt dran"-Worklist. */
