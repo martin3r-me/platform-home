@@ -102,6 +102,7 @@ class ListAgendaItemsTool implements ToolContract
             $data = [
                 'id' => $item->id,
                 'agenda_id' => $item->agenda_id,
+                'agenda_slot_id' => $item->agenda_slot_id,
                 'title' => $item->title,
                 'notes' => $item->notes,
                 'date' => $item->date?->toDateString(),
